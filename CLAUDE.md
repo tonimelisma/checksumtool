@@ -83,6 +83,7 @@ go test -race ./...                            # full test suite
 go test -run TestFunctionName -v               # one test
 gofmt -w .                                     # format
 script/process-check                           # requirements, Validates tags and doc links agree
+script/release_version_test.sh                 # the release version rules (script/release-version)
 script/stage start | pre-merge <PR> | post-merge <PR>
 ```
 
@@ -131,16 +132,17 @@ of merged PRs. That information belongs in the PR and its comments.
   workflow.
 - Commit messages: an imperative subject saying what changed; the body says why.
 - Releases (`.github/workflows/release.yml`): CI succeeding for a push to main triggers it
-  (`workflow_run`); it builds the commit CI tested, picks the next patch after the highest
-  `vX.Y.Z` tag, creates the tag with `GITHUB_TOKEN`, builds static linux-amd64/arm64 binaries
+  (`workflow_run`); it builds the commit CI tested, picks the next patch of the series in
+  `VERSION` (`script/release-version`, tested by `script/release_version_test.sh`), creates the tag with `GITHUB_TOKEN`, builds static linux-amd64/arm64 binaries
   stamped through `-ldflags -X main.version`, writes `SHA256SUMS`, attests them with
   `actions/attest-build-provenance`, publishes with generated notes, and verifies the published
   release with `gh attestation verify`. It refuses any ref but `refs/heads/main`, a version not
   higher than the highest tag, and a commit that does not contain that tag; a rerun on a tagged
   commit finishes that release; the `release` concurrency group serializes runs. Scheduled and
   PR runs of CI never release.
-- A minor or major series starts by dispatching the Release workflow on main with `version`
-  set (`workflow_dispatch`); patches follow from it automatically.
+- A minor or major series starts by editing the one line of `VERSION` (`MAJOR.MINOR`) in a PR:
+  `3.6` releases `v3.6.0` next, and patches follow automatically. A `workflow_dispatch` on main
+  (no inputs) releases main's head by the same rules.
 - CI (`.github/workflows/ci.yml`): `test` (gofmt, vet, race tests, govulncheck via
   `script/verify`), `process` (`script/process-check`, and `script/pr-check` on PRs), and
   `CI gate`; also weekly on main. Branch cleanup: `.github/workflows/branch-cleanup.yml`.

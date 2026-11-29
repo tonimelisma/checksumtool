@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Chooses the version the Release workflow publishes for a commit (CT-082), from the series
+# (MAJOR.MINOR) on the one line of VERSION in the checkout and the repository's vX.Y.Z tags:
+# the next patch within the series, or MAJOR.MINOR.0 when the series has no tag yet. A series
+# starts by editing VERSION in a pull request.
+#
+# Usage: script/release-version <commit>   (run in a checkout of that commit with every tag)
+# Prints version=, create_tag= and latest= lines for $GITHUB_OUTPUT. A commit that already
+# carries a tag finishes that release. Refuses, exiting 1, a version not higher than the highest
+# tag and a commit that does not contain the highest tag.
+set -euo pipefail
+
+sha="${1:?usage: script/release-version <commit>}"
+cd "$(git rev-parse --show-toplevel)"
+
+fail() {
+  echo "release-version: $*" >&2
+  exit 1
+}
+
+semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+[ -f VERSION ] || fail "VERSION is missing"
+series=$(cat VERSION)
+[[ "$series" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
+  fail "VERSION must be one line MAJOR.MINOR, such as 3.5; it is '$series'"
+
+tags=$(git tag --list 'v*' | grep -E "$semver" | sort -V || true)
+highest=$(printf '%s\n' "$tags" | tail -n1)
+
+# A tag already on this commit means an earlier run claimed it: finish that release instead of
+# claiming another version. Only the highest version may become the latest release.
+existing=$(git tag --points-at "$sha" | grep -E "$semver" | sort -V | tail -n1 || true)
+if [ -n "$existing" ]; then
+  echo "release-version: $sha is already tagged $existing; finishing that release" >&2
+  latest=false
+  [ "$existing" = "$highest" ] && latest=true
+  printf 'version=%s\ncreate_tag=false\nlatest=%s\n' "$existing" "$latest"
+  exit 0
+fi
+
+if [ -n "$highest" ]; then
+  # CI runs for consecutive merges can finish out of order. Never tag a commit that is older
+  # than the highest release.
+  git merge-base --is-ancestor "$(git rev-list -n1 "$highest")" "$sha" ||
+    fail "$sha does not contain $highest; refusing to release an older commit"
+fi
+
+last=$(printf '%s\n' "$tags" | grep -E "^v${series//./\\.}\.[0-9]+$" | tail -n1 || true)
+if [ -n "$last" ]; then
+  version="v$series.$((${last##*.} + 1))"
+else
+  version="v$series.0"
+fi
+
+if [ -n "$highest" ] && [ "$(printf '%s\n%s\n' "$highest" "$version" | sort -V | tail -n1)" != "$version" ]; then
+  fail "$version is not higher than $highest; raise the series in VERSION"
+fi
+if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+  fail "tag $version already exists on another commit"
+fi
+
+echo "release-version: releasing $sha as $version (previous: ${highest:-none})" >&2
+printf 'version=%s\ncreate_tag=true\nlatest=true\n' "$version"

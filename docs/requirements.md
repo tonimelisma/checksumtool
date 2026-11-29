@@ -125,11 +125,15 @@ reason. Future work lives in GitHub issues. `script/process-check` enforces the 
 
 ## Releases
 
-- **CT-080** When CI succeeds for a push to main, the Release workflow shall publish the next
-  patch version with static linux-amd64 and linux-arm64 binaries, `SHA256SUMS` and a build
+- **CT-080** When CI succeeds for a push to main, the Release workflow shall publish the version
+  `script/release-version` chooses (CT-082) with static linux-amd64 and linux-arm64 binaries, `SHA256SUMS` and a build
   provenance attestation, then download the release and verify its checksums and attestation
   against this repository's release workflow on `refs/heads/main`. [verified]
-- **CT-081** If a release would run from a ref other than main, for a version not higher than the
-  highest tag, or for a commit that does not contain the highest tag, then the Release workflow
-  shall refuse it. unverified: these guards in `.github/workflows/release.yml` only run when the
-  condition occurs; no test exercises them.
+- **CT-081** If a release would run from a ref other than main, then the Release workflow shall
+  refuse it. unverified: the guard in `.github/workflows/release.yml` runs only when the
+  condition occurs, in the workflow itself; no test exercises it.
+- **CT-082** The Release workflow shall take the release series (`MAJOR.MINOR`) from the one line
+  of `VERSION` and publish the next patch of that series, or `MAJOR.MINOR.0` when the series has
+  no tag yet; a commit that already carries a tag finishes that release, and a version not
+  higher than the highest tag or a commit that does not contain the highest tag is refused.
+  [verified]
