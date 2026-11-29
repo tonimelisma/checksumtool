@@ -1,6 +1,7 @@
 #!/bin/sh
 # Everything CI checks, in one command: formatting, vet, the race-enabled test suite, the
-# vulnerability scan, and the requirement/doc traceability check. Run before every push.
+# vulnerability scan, the release-version tests, and the requirement/doc traceability check. Run
+# before every push.
 set -eu
 cd "$(dirname "$0")/.."
 unformatted=$(gofmt -l .)
@@ -12,4 +13,5 @@ fi
 go vet ./...
 go test -race ./...
 go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+script/release_version_test.sh
 script/process-check

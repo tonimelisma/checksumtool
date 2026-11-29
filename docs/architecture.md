@@ -49,7 +49,7 @@ Single-package Go CLI tool (`main.go`) that detects file corruption (bit rot) by
 
 **Key flow**: `main()` → parse flags → `loadConfig()` → `loadChecksumDB()` → `getFilesToProcess()` (or `getSyncFiles()`) → spawn workers → `processResults()` → for sync, `buildScanReport()` → `saveScanReport()` and optionally `applyScanReport()` → `saveChecksumDB()`. Context-based interrupt handling via `context.WithCancel` stops job feeding on SIGINT/SIGTERM and saves the DB for mutating modes. An interrupted sync marks its report `partial`, which `apply` refuses without `-force` — a partial scan sees files as deleted that it never reached.
 
-**Version**: `-version` / `--version` print `checksumtool vX.Y.Z` and exit 0 before the config is read (`version.go`). The release workflow stamps `main.version` with `-ldflags -X`; otherwise the module version from Go's build info is used.
+**Version**: `-version` / `--version` print `checksumtool vX.Y.Z` and exit 0 before the config is read (`version.go`). The release workflow stamps `main.version` with `-ldflags -X`, using the next patch of the series in `VERSION` (`script/release-version`); otherwise the module version from Go's build info is used.
 
 **Default DB path**: `~/.local/share/checksumtool/checksums.json` (created with mode 0600). Scan reports default to `<db-dir>/<db-basename>.scan.json`, also 0600. Both are written through `writeFileAtomic()` (temp file + rename).
 

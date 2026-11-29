@@ -330,9 +330,9 @@ checksumtool is developed by Toni Melisma and released in 2024. The code was alm
 
 ## Releases
 
-Releases are fully automatic. Every merge to `main` that passes CI (`.github/workflows/ci.yml`: gofmt, `go vet`, `go test -race`, `govulncheck`) is published as the next **patch** release by `.github/workflows/release.yml`: it bumps the patch of the highest `vX.Y.Z` tag, creates the tag, builds static `linux-amd64` and `linux-arm64` binaries with the version stamped in, writes `SHA256SUMS`, attests the binaries' build provenance and publishes the GitHub Release with generated notes. There is no approval step.
+Releases are fully automatic. Every merge to `main` that passes CI (`.github/workflows/ci.yml`: gofmt, `go vet`, `go test -race`, `govulncheck`) is published as the next **patch** release by `.github/workflows/release.yml`: it takes the series (`MAJOR.MINOR`) from the one line of `VERSION`, picks the next patch of that series (`script/release-version`), creates the tag, builds static `linux-amd64` and `linux-arm64` binaries with the version stamped in, writes `SHA256SUMS`, attests the binaries' build provenance and publishes the GitHub Release with generated notes. There is no approval step.
 
-To publish a **minor or major** version instead, run the Release workflow by hand on `main` (Actions → Release → Run workflow, branch `main`) with the version, for example `v3.6.0`, before or instead of waiting for the next merge. The version must be higher than every existing tag. A dispatch from any other branch is refused.
+To start a **minor or major** series, change `VERSION` in a pull request, for example from `3.5` to `3.6`; its merge releases `v3.6.0`, and later merges `v3.6.1`, `v3.6.2` and so on. The series must be above every existing tag. The workflow can also be run by hand on `main` (Actions → Release → Run workflow) to release main's head with the same rules; a dispatch from any other branch is refused.
 
 Re-running a release for a commit that already has a tag finishes that release (uploads the assets, publishes the draft) instead of claiming a new version.
 

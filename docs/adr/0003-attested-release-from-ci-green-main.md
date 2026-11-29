@@ -7,7 +7,7 @@
 
 Binaries are installed on machines that should run only code that passed CI on main. A release
 made by hand, or from a tag push, carries no proof of where it was built. Cloud sessions also
-cannot push tags or create releases. Requirements: CT-080, CT-081.
+cannot push tags or create releases. Requirements: CT-080, CT-081, CT-082.
 
 ## Decision drivers
 
@@ -25,18 +25,22 @@ cannot push tags or create releases. Requirements: CT-080, CT-081.
 
 ### Release on `workflow_run` of CI for pushes to main, attested (chosen)
 
-- Good: the commit CI tested is the one built; the workflow picks the next patch version, tags
-  it with `GITHUB_TOKEN`, builds static linux-amd64/arm64 binaries, writes `SHA256SUMS`, attests
+- Good: the commit CI tested is the one built; the workflow picks the next patch of the series
+  in `VERSION`, tags it with `GITHUB_TOKEN`, builds static linux-amd64/arm64 binaries, writes `SHA256SUMS`, attests
   them, publishes, then verifies the published release with `gh attestation verify`.
 - Good: refuses refs other than main, versions not higher than the highest tag, and commits that
   don't contain it; a `release` concurrency group serializes runs; a rerun finishes a release.
-- Bad: a minor or major version needs a `workflow_dispatch` with the version.
+- Good: a minor or major series starts with a reviewed one-line change to `VERSION`, not a
+  manual dispatch.
 - Failure modes: a failed release leaves a draft that the next run finishes.
 
 ## Decision
 
 `.github/workflows/release.yml` is the only workflow that tags, releases or attests, triggered by
-CI succeeding for a push to main (or a dispatch on main), and nothing triggers on tags.
+CI succeeding for a push to main (or a dispatch on main, which takes no input), and nothing
+triggers on tags. The version is the next patch of the series (`MAJOR.MINOR`) on the one line of
+`VERSION`, or `.0` of a series with no tag yet, above every existing tag
+(`script/release-version`).
 
 ## Consequences
 
@@ -46,7 +50,8 @@ CI succeeding for a push to main (or a dispatch on main), and nothing triggers o
 
 ## Confirmation
 
-The workflow's own "Verify the published release" step on every release (CT-080).
+The workflow's own "Verify the published release" step on every release (CT-080), and
+`script/release_version_test.sh` for the version rules (CT-082).
 
 ## Retirement proof
 

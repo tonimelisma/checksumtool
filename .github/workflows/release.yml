@@ -1,4 +1,6 @@
-# Publishes a GitHub Release for every commit that lands on main and passes CI.
+# Publishes a GitHub Release for every commit that lands on main and passes CI, as the next
+# patch of the series (MAJOR.MINOR) in VERSION; script/release-version chooses the version. A
+# minor or major series starts by editing VERSION in a pull request.
 #
 # This is the only workflow that creates tags, releases or attestations.
 # Consumers verify a binary by its provenance attestation, signed by this file
@@ -10,12 +12,8 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  # Fallback: release main's head by hand, with the same version rules.
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version to publish, vX.Y.Z (empty: bump the patch of the highest tag)"
-        required: false
-        default: ""
 
 permissions: {}
 
@@ -71,61 +69,7 @@ jobs:
         id: version
         env:
           SHA: ${{ steps.commit.outputs.sha }}
-          REQUESTED: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
-          if [ -n "$REQUESTED" ] && ! [[ "$REQUESTED" =~ $semver ]]; then
-            echo "::error::Version must look like vX.Y.Z, got '$REQUESTED'"
-            exit 1
-          fi
-
-          highest=$(git tag --list 'v*' | grep -E "$semver" | sort -V | tail -n1 || true)
-          if [ -z "$highest" ]; then
-            echo "::error::No vX.Y.Z tag found to bump from"
-            exit 1
-          fi
-
-          # A tag already on this commit means an earlier run claimed it:
-          # finish that release instead of claiming another version. Only the
-          # highest version may become the latest release.
-          existing=$(git tag --points-at "$SHA" | grep -E "$semver" | sort -V | tail -n1 || true)
-          if [ -n "$existing" ] && { [ -z "$REQUESTED" ] || [ "$REQUESTED" = "$existing" ]; }; then
-            echo "$SHA is already tagged $existing; finishing that release."
-            echo "version=$existing" >> "$GITHUB_OUTPUT"
-            echo "create_tag=false" >> "$GITHUB_OUTPUT"
-            if [ "$existing" = "$highest" ]; then latest=true; else latest=false; fi
-            echo "latest=$latest" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # CI runs for consecutive merges can finish out of order. Never tag
-          # a commit that is older than the highest release.
-          if ! git merge-base --is-ancestor "$(git rev-list -n1 "$highest")" "$SHA"; then
-            echo "::error::$SHA does not contain $highest; refusing to release an older commit"
-            exit 1
-          fi
-
-          if [ -n "$REQUESTED" ]; then
-            version="$REQUESTED"
-          else
-            IFS=. read -r major minor patch <<< "${highest#v}"
-            version="v$major.$minor.$((patch + 1))"
-          fi
-
-          if [ "$version" = "$highest" ] || [ "$(printf '%s\n%s\n' "$highest" "$version" | sort -V | tail -n1)" != "$version" ]; then
-            echo "::error::$version is not higher than $highest"
-            exit 1
-          fi
-          if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
-            echo "::error::Tag $version already exists on another commit"
-            exit 1
-          fi
-
-          echo "Releasing $SHA as $version (previous: $highest)."
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "create_tag=true" >> "$GITHUB_OUTPUT"
-          echo "latest=true" >> "$GITHUB_OUTPUT"
+        run: script/release-version "$SHA" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
