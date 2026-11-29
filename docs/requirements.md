@@ -29,15 +29,13 @@ reason. Future work lives in GitHub issues. `script/process-check` enforces the 
 - **CT-011** When walking directories, the tool shall resolve root arguments through symlinks
   and skip symlinked directories inside the walk. [verified]
 - **CT-012** The tool shall hash the job list in path order, so a directory's files are read
-  together. unverified: no test observes the order in which workers read files; the sort happens
-  in `main()` before the workers start.
+  together. [verified]
 - **CT-013** While running on Linux, the tool shall advise `POSIX_FADV_SEQUENTIAL` before reading
   a file and `POSIX_FADV_DONTNEED` after hashing it, best effort and without changing results.
   unverified: the advice has no observable effect a hermetic test can assert; CI runs the code
   path on Linux with every read.
 - **CT-014** When a walk finds a symlink to a file, the tool shall hash the link's target.
-  unverified: no test walks a symlink to a regular file; only a dangling link (a read error) is
-  tested.
+  [verified]
 
 ## Mismatches
 
@@ -67,9 +65,7 @@ reason. Future work lives in GitHub issues. `script/process-check` enforces the 
 - **CT-037** The tool shall take sync walk roots from config `directories` when none are given on
   the command line, but filter database-based modes only by command-line directories. [verified]
 - **CT-038** If the process receives SIGINT or SIGTERM, then the tool shall stop feeding jobs,
-  save the database for writing modes, and mark a sync's report partial.
-  unverified: no test delivers a signal to a running scan; `verifyScanReport` refusing a partial
-  report is covered by CT-034.
+  save the database for writing modes, and mark a sync's report partial. [verified]
 
 ## Quick sync and rolling verification
 
