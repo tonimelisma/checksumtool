@@ -123,7 +123,15 @@ cmd_post_merge() {
   merged=$(api "repos/$repo/pulls/$pr" --jq .merged)
   if [ "$merged" != true ]; then
     sha=$(api "repos/$repo/pulls/$pr" --jq .head.sha)
-    api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" --jq .message
+    title=$(api "repos/$repo/pulls/$pr" --jq .title)
+    body=$(api "repos/$repo/pulls/$pr" --jq '.body // ""')
+    # A squash merge drops commit trailers, so the merge message carries the
+    # attribution trailer explicitly (STAGE_TRAILER overrides the default).
+    trailer=${STAGE_TRAILER-"Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"}
+    msg=$body
+    [ -n "$trailer" ] && msg=$(printf '%s\n\n%s' "$body" "$trailer")
+    api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" \
+      -f commit_title="$title (#$pr)" -f commit_message="$msg" --jq .message
   fi
   merge_sha=$(api "repos/$repo/pulls/$pr" --jq .merge_commit_sha)
   echo "#$pr merged as $merge_sha"

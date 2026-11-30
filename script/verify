@@ -1,8 +1,8 @@
 #!/bin/sh
 # Everything CI checks, in one command: formatting, vet, the race-enabled test suite, the
-# vulnerability scan, the release-version and ci-tested-tree tests, and the requirement/doc
-# traceability check. CI runs it; sessions run only the tests they touched (see CLAUDE.md,
-# Increment lifecycle).
+# vulnerability scan, the release-version, ci-tested-tree and stage tests, and the
+# requirement/doc traceability check. CI runs it; sessions run only the tests they touched (see
+# CLAUDE.md, Increment lifecycle).
 set -eu
 cd "$(dirname "$0")/.."
 unformatted=$(gofmt -l .)
@@ -16,4 +16,5 @@ go test -race ./...
 go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 script/release_version_test.sh
 script/ci_tested_tree_test.sh
+script/stage_test.sh
 script/process-check
