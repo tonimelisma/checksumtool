@@ -77,13 +77,14 @@ Linux binaries with provenance attestations. Architecture: [docs/architecture.md
 ## Commands
 
 ```sh
-script/verify                                  # everything CI checks; run before every push
+script/verify                                  # everything CI checks (CI runs it; see Increment lifecycle)
 go build -o checksumtool                       # build
 go test -race ./...                            # full test suite
 go test -run TestFunctionName -v               # one test
 gofmt -w .                                     # format
 script/process-check                           # requirements, Validates tags and doc links agree
 script/release_version_test.sh                 # the release version rules (script/release-version)
+script/ci_tested_tree_test.sh                  # CI's tested-tree skip (script/ci-tested-tree)
 script/stage start | pre-merge <PR> | post-merge <PR>
 ```
 
@@ -104,7 +105,10 @@ script/stage start | pre-merge <PR> | post-merge <PR>
 2. **Ready**: write the Definition of Ready in the PR body: the problem, requirement IDs or
    issue, acceptance criteria, what is out of scope.
 3. **Test first**, then implement with the instrumentation flywheel.
-4. **Verify** with the one verify command; it must be green before pushing.
+4. **Verify in CI, once.** Locally run only the tests you wrote or touched (red, then green) and
+   the seconds-long checks (format, lint). Never run the full suite or `script/verify` locally as
+   a pre-push gate: push, open the PR and let CI run it; do the docs while it runs. Reproduce a CI
+   failure locally with only the failing test.
 5. **Docs** (requirements, architecture, ADRs, lessons, this file) in the same PR.
 6. **Land**: PR, wait for `CI gate`, squash-merge, which releases (see Git, CI and PRs).
 7. **Report**: after the merge, one PR comment with the Definition of Done checklist and the final
@@ -123,9 +127,15 @@ of merged PRs. That information belongs in the PR and its comments.
   the body, and that a PR titled `fix...` changes a test.
 - `CI gate` is the one required check: a job that needs every other job. Wait for it
   (`script/stage pre-merge <PR>`), and fix every failure; never bypass it.
-- Squash-merge as soon as `CI gate` is green, without asking: in a cloud session with
+- Squash-merge as soon as `CI gate` is green, without asking, in every session with
   `gh api -X PUT repos/<owner>/<repo>/pulls/<N>/merge -f merge_method=squash -f sha=<head sha>`
-  (`script/stage post-merge <PR>` does this); locally with `gh pr merge --auto --squash`.
+  (`script/stage post-merge <PR>` does this). Never `gh pr merge`: it uses GraphQL, which cloud
+  sessions can't reach. A PR need not be up to date with main: the push to main tests the merged
+  tree again unless it is exactly the tree the PR tested (`script/ci-tested-tree`), and a
+  release ships only a main commit whose `CI gate` passed. A red main is fixed before new work.
+- CI never tests the same tree twice: slow jobs skip when `script/ci-tested-tree` finds the tree
+  already passed (a description edit, a re-run, an up-to-date merge); the weekly run always runs
+  everything.
 - Merging to main releases; nobody tags or publishes by hand.
 - The cloud sessions' GitHub proxy refuses tag pushes, branch deletion and GraphQL: use the REST
   API (`gh api`), and leave branch deletion to GitHub's delete-on-merge and the branch-cleanup
@@ -143,9 +153,11 @@ of merged PRs. That information belongs in the PR and its comments.
 - A minor or major series starts by editing the one line of `VERSION` (`MAJOR.MINOR`) in a PR:
   `3.6` releases `v3.6.0` next, and patches follow automatically. A `workflow_dispatch` on main
   (no inputs) releases main's head by the same rules.
-- CI (`.github/workflows/ci.yml`): `test` (gofmt, vet, race tests, govulncheck via
-  `script/verify`), `process` (`script/process-check`, and `script/pr-check` on PRs), and
-  `CI gate`; also weekly on main. Branch cleanup: `.github/workflows/branch-cleanup.yml`.
+- CI (`.github/workflows/ci.yml`): `tested` (`script/ci-tested-tree`), `test` (gofmt, vet, race
+  tests, govulncheck via `script/verify`; skipped when `tested` finds the tree already passed),
+  `process` (`script/process-check`, and `script/pr-check` on PRs), and `CI gate`; also weekly on
+  main, which always runs everything. A new push to a PR cancels its running checks. A skipped
+  push run still releases: the release builds its commit itself. Branch cleanup: `.github/workflows/branch-cleanup.yml`.
 
 ## Privacy review
 
@@ -162,7 +174,8 @@ An increment is done when every line holds; the final report marks each âœ… or â
 - [ ] Start stage clean: main CI, the last scheduled run and recent review comments were green or
       fixed first.
 - [ ] Tests first; the regression test's red output before the fix is quoted.
-- [ ] The verify command is green, and CI is green on the final commit.
+- [ ] The new and changed tests ran red, then green, locally; `CI gate` is green on the final
+      commit.
 - [ ] Traceability and doc checks (`script/process-check`, `script/pr-check`) are green.
 - [ ] Docs and CLAUDE.md are updated in the same PR.
 - [ ] Instrumentation reviewed on touched paths: what was added, what removed, or why it is
