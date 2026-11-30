@@ -85,6 +85,7 @@ gofmt -w .                                     # format
 script/process-check                           # requirements, Validates tags and doc links agree
 script/release_version_test.sh                 # the release version rules (script/release-version)
 script/ci_tested_tree_test.sh                  # CI's tested-tree skip (script/ci-tested-tree)
+script/stage_test.sh                           # post-merge's squash message and trailer (script/stage)
 script/stage start | pre-merge <PR> | post-merge <PR>
 ```
 
